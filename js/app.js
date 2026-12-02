@@ -146,8 +146,7 @@
     topEl.hint = h('span', { cls: 't-hint', 'aria-label': '남은 힌트 우표' });
     topEl.team = h('span', { cls: 't-team' });
     topEl.snd = h('button', { type: 'button', cls: 't-snd', 'aria-label': '소리 켜고 끄기', on: { click: () => { S.sound = !S.sound; save('set', S); tickTop(); if (S.sound) sfx.click(); } } });
-    let taps = [];
-    const secret = h('div', { cls: 't-secret', 'aria-hidden': 'true', on: { click: () => { const n = Date.now(); taps = taps.filter((t) => n - t < 3000); taps.push(n); if (taps.length >= 5) { taps = []; askPw(); } } } });
+    const secret = h('button', { type: 'button', cls: 't-teacher', 'aria-label': '교사 화면', title: '교사 화면', on: { click: askPw } }, '⚙');
     add(top, [h('span', { cls: 't-title' }, D.title, h('small', null, ' ' + P.no)), topEl.team, topEl.time, topEl.hint, topEl.snd, secret]);
     tickTop();
   }
@@ -608,6 +607,14 @@
     const tryIt = () => { if (HX.hash(inp.value) === S.pw) teacher(); else { inp.value = ''; toast('비밀번호가 다릅니다.'); } };
     modal('교사 화면', h('form', { on: { submit: (e) => { e.preventDefault(); tryIt(); } } }, h('p', null, '비밀번호를 넣으세요.'), inp), [['취소', closeModal, 'ghost'], ['열기', tryIt]]);
   }
+  function shareLink() {
+    const c = { part: S.part, box1: S.box1, place: S.place, virtual: S.virtual, v: S.v, gas: S.gas, cls: S.cls };
+    return location.href.split('#')[0] + '#cfg=' + encodeURIComponent(ob(JSON.stringify(c)));
+  }
+  function qrSvg(text) {
+    if (typeof qrcode !== 'function') return null;
+    try { const q = qrcode(0, 'L'); q.addData(text); q.make(); const d = h('div', { cls: 'qr', html: q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }) }); return d; } catch (e) { return null; }
+  }
   const parseDir = (s) => String(s).toUpperCase().replace(/→/g, 'R').replace(/←/g, 'L').replace(/↑/g, 'U').replace(/↓/g, 'D').replace(/[^UDLR]/g, '');
   const showDir = (s) => s.split('').map((x) => ARW[x]).join('');
   function teacher() {
@@ -617,7 +624,7 @@
     f.place = h('select', { cls: 'ans' }, D.places.map((p) => h('option', { value: p.name, selected: S.place === p.name }, p.name)));
     f.virtual = h('input', { type: 'checkbox', checked: S.virtual });
     const out = h('pre', { cls: 'tout' }), st = h('p', { cls: 'dim' }, '전송 대기: ' + load('outbox', []).length + '건');
-    let resetArmed = false;
+    let resetArmed = false, shareBox;
     const apply = () => {
       S.part = f.part.value; S.cls = f.cls.value.trim(); S.gas = f.gas.value.trim(); S.place = f.place.value; S.virtual = f.virtual.checked;
       const b = f.box1.value.replace(/\D/g, ''); if (b.length === 4) S.box1 = b;
@@ -625,7 +632,17 @@
       save('set', S); sync(); persist();
     };
     const body = h('div', { cls: 'tpanel' },
-      h('p', { cls: 'warn' }, '설정은 기기마다 저장됩니다. 모든 모둠 기기에서 같게 맞추세요. (아래 「설정 공유 링크」를 쓰면 한 번에 맞출 수 있습니다.)'),
+      h('p', { cls: 'warn' }, '설정은 기기마다 저장됩니다. 아래 설정을 마친 뒤 「설정 공유 링크」로 모든 모둠 기기를 한 번에 맞추세요.'),
+      h('h3', null, '설정 공유 링크 (모둠 기기 맞추기)'),
+      h('p', { cls: 'dim' }, '차시·반 이름·결과 연동·자물쇠를 먼저 정한 뒤 누르세요. 모둠 크롬북에서 이 링크나 QR을 열면 같은 설정이 들어갑니다. 설정을 바꾸면 링크를 다시 만드세요.'),
+      h('div', { cls: 'row wrap' }, btn('링크와 QR 만들기', () => {
+        apply(); const link = shareLink(); shareBox.innerHTML = '';
+        const inp = h('input', { type: 'text', cls: 'ans', readonly: true, value: link, 'aria-label': '설정 공유 링크', on: { focus: (e) => e.target.select() } });
+        add(shareBox, [h('div', { cls: 'row' }, inp, btn('복사', () => { inp.select(); if (navigator.clipboard) navigator.clipboard.writeText(link).then(() => toast('링크를 복사했습니다.'), () => toast('길게 눌러 직접 복사하세요.')); else toast('길게 눌러 직접 복사하세요.'); }, 'ghost')),
+          qrSvg(link) || h('p', { cls: 'dim' }, 'QR을 만들지 못했습니다. 링크를 복사해 QR 사이트에서 만드세요.'),
+          btn('우편가방용 QR 인쇄 (A4에 6장)', () => { closeModal(); printView('qr', link); }, 'ghost')]);
+      }), btn('링크 없이 지금 설정만 저장', () => { apply(); toast('이 기기에 저장했습니다.'); }, 'ghost')),
+      (shareBox = h('div', { cls: 'sharebox' })),
       h('h3', null, '수업'), fld('오늘 차시', f.part), fld('반 이름', txt('cls', S.cls, { placeholder: CFG.className || '예: 3학년 2반' }), '결과 시트에서 반을 구분합니다.'),
       h('h3', null, '결과 연동 (Google Apps Script)'),
       fld('웹 앱 URL', txt('gas', S.gas, { placeholder: CFG.gasUrl ? 'config.js 값 사용 중' : 'https://script.google.com/macros/s/…/exec', inputmode: 'url' }), '붙여 넣고 저장하면 엔딩 때 최종 결과가 자동으로 시트에 기록됩니다. 비워 두면 config.js의 주소를 씁니다.'),
@@ -639,8 +656,7 @@
       h('div', { cls: 'row wrap' }, NUM.map((n, i) => btn('도장 ' + n + ' 지급', () => { apply(); G.stamps[i] = 1; G.L[i] = 3; G.show = null; persist(); toast('도장 ' + n + ' 지급'); }, 'ghost')),
         btn('우표 +1', () => { G.hints = Math.min(9, G.hints + 1); persist(); tickTop(); }, 'ghost'), btn('우표 −1', () => { G.hints = Math.max(0, G.hints - 1); persist(); tickTop(); }, 'ghost'),
         btn('시간 +5분', () => { G.extra += 5 * 60000; G.warned = 0; persist(); tickTop(); toast('5분을 더했습니다.'); }, 'ghost')),
-      h('div', { cls: 'row wrap' }, btn('진행 상황 보기', () => { out.textContent = ['p1', 'p2'].map((p) => { const g = ALL[p]; if (!g) return D.parts[p].no + ': 시작 전'; return D.parts[p].no + ' [' + (g.team || '이름 없음') + '] 화면 ' + g.screen + ' · 편지 단계 ' + g.L.join('/') + ' · 도장 ' + g.stamps.join('') + ' · 우표 ' + g.hints + ' · 오답 ' + Object.values(g.wrong).reduce((x, y) => x + y, 0) + ' · ' + (g.t0 ? fmt((g.end || Date.now()) - g.t0) + ' 경과' : '타이머 전'); }).join('\n'); }, 'ghost'),
-        btn('설정 공유 링크 만들기', () => { apply(); const c = { part: S.part, box1: S.box1, place: S.place, virtual: S.virtual, v: S.v, gas: S.gas, cls: S.cls }; const link = location.href.split('#')[0] + '#cfg=' + encodeURIComponent(ob(JSON.stringify(c))); out.textContent = '이 주소를 모둠 기기에서 열면 같은 설정이 들어갑니다(QR로 만들어 두면 편합니다):\n' + link; if (navigator.clipboard) navigator.clipboard.writeText(link).then(() => toast('링크를 복사했습니다.'), () => {}); }, 'ghost')),
+      h('div', { cls: 'row wrap' }, btn('진행 상황 보기', () => { out.textContent = ['p1', 'p2'].map((p) => { const g = ALL[p]; if (!g) return D.parts[p].no + ': 시작 전'; return D.parts[p].no + ' [' + (g.team || '이름 없음') + '] 화면 ' + g.screen + ' · 편지 단계 ' + g.L.join('/') + ' · 도장 ' + g.stamps.join('') + ' · 우표 ' + g.hints + ' · 오답 ' + Object.values(g.wrong).reduce((x, y) => x + y, 0) + ' · ' + (g.t0 ? fmt((g.end || Date.now()) - g.t0) + ' 경과' : '타이머 전'); }).join('\n'); }, 'ghost')),
       h('div', { cls: 'row wrap' }, btn('한성 약도 크게 보기 (A3 인쇄)', () => { apply(); closeModal(); printView('map'); }, 'ghost'), btn('장소 봉투 카드 6장 (인쇄)', () => { apply(); closeModal(); printView('cards'); }, 'ghost')),
       out,
       h('h3', null, '관리'),
@@ -648,18 +664,20 @@
         btn('처음부터 (지금 차시)', (e) => { if (!resetArmed) { resetArmed = true; e.target.textContent = '한 번 더 누르면 지웁니다'; return; } apply(); ALL[S.part] = fresh(); persist(); closeModal(); drawTop(); render(); toast('처음으로 돌렸습니다.'); }, 'danger')));
     modal('교사 화면', body, [['저장하고 닫기', () => { apply(); closeModal(); drawTop(); render(); toast('설정을 저장했습니다.'); }]], 'wide');
   }
-  function printView(kind) {
+  function printView(kind, link) {
     const old = $('#print'); if (old) old.remove();
     const close = () => { pv.remove(); document.body.classList.remove('pv'); };
     let content;
-    if (kind === 'map') {
+    if (kind === 'qr') {
+      content = h('div', { cls: 'qrcards' }, [0, 1, 2, 3, 4, 5].map(() => h('div', { cls: 'qrc' }, h('h2', null, D.title), h('p', null, D.parts[S.part].no + (clsName() ? ' · ' + clsName() : '')), qrSvg(link), h('p', { cls: 'qrc-s' }, '크롬북 카메라나 주소창으로 열어 설정을 맞추세요'))));
+    } else if (kind === 'map') {
       const svg = sv('svg', { viewBox: '0 0 400 300', class: 'metapic printmap' }); svg.appendChild(sv('rect', { x: 0, y: 0, width: 400, height: 300, class: 'mp-paper' })); mapBase(svg, true); content = svg;
     } else {
       content = h('div', { cls: 'pcards' }, D.places.map((pl) => h('div', { cls: 'pc' }, h('h2', null, pl.name),
         pl.name === S.place ? [h('p', { cls: 'pc-t' }, '복동의 기록 상자 번호'), h('div', { cls: 'pc-box' })] : h('p', { cls: 'pc-no' }, '여기가 아닐세'), h('p', { cls: 'pc-l' }, pl.line))));
     }
     const pv = h('div', { id: 'print' }, h('style', null, '@page{size:' + (kind === 'map' ? 'A3 landscape' : 'A4 portrait') + ';margin:10mm}'),
-      h('div', { cls: 'noprint pbar' }, btn('인쇄', () => window.print()), btn('닫기', close, 'ghost'), h('span', null, kind === 'map' ? '코르크 보드용 한성 약도 · A3 가로로 인쇄하세요.' : '정답 장소(' + S.place + ') 카드의 빈칸에 상자 번호를 손으로 적으세요. 가위선을 따라 잘라 봉투에 넣습니다.')), content);
+      h('div', { cls: 'noprint pbar' }, btn('인쇄', () => window.print()), btn('닫기', close, 'ghost'), h('span', null, kind === 'qr' ? '모둠 우편가방 겉면에 붙일 QR입니다. A4로 인쇄해 자르세요.' : kind === 'map' ? '코르크 보드용 한성 약도 · A3 가로로 인쇄하세요.' : '정답 장소(' + S.place + ') 카드의 빈칸에 상자 번호를 손으로 적으세요. 가위선을 따라 잘라 봉투에 넣습니다.')), content);
     document.body.appendChild(pv); document.body.classList.add('pv');
   }
 

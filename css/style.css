@@ -34,7 +34,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .t-time { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; } .t-time.late { color: #ffb4a5; }
 .t-hint { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; } .t-stamp { height: 24px; width: auto; }
 .t-snd { background: none; border: 0; min-width: 40px; min-height: 44px; cursor: pointer; font-size: 18px; }
-.t-secret { width: 44px; height: 48px; flex: 0 0 44px; }
+.t-teacher { background: none; border: 0; color: inherit; opacity: .75; min-width: 44px; min-height: 46px; font-size: 20px; cursor: pointer; } .t-teacher:hover { opacity: 1; }
 @media (max-width: 480px) { .t-team { display: none; } #top { font-size: 14px; gap: 7px; } }
 
 #app { max-width: 860px; margin: 0 auto; padding: 14px 12px 60px; display: flex; flex-direction: column; gap: 14px; }
@@ -202,3 +202,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 @keyframes glow { to { box-shadow: 0 0 0 6px color-mix(in srgb, var(--ocher) 45%, transparent); } }
 @keyframes stampin { from { transform: scale(2.4) rotate(-18deg); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+.sharebox .qr { width: 200px; margin: 8px 0; background: #fff; padding: 6px; border-radius: 6px; } .sharebox .qr svg { display: block; width: 100%; height: auto; }
+.qrcards { display: grid; grid-template-columns: 1fr 1fr; } .qrc { border: 1px dashed #555; padding: 10mm 8mm; text-align: center; break-inside: avoid; min-height: 88mm; }
+.qrc h2 { font-size: 20px; margin: 0; } .qrc .qr { width: 48mm; margin: 4mm auto; } .qrc .qr svg { width: 100%; height: auto; display: block; } .qrc-s { font-size: 13px; }
