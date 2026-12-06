@@ -25,11 +25,16 @@
     return o;
   }
   const DEF = {
-    part: CFG.part === 'p2' ? 'p2' : 'p1', box1: deob(D.def.box1), place: deob(D.def.place), virtual: false,
+    part: CFG.part === 'p2' ? 'p2' : 'p1', box1: deob(D.def.box1), box2: deob('MzYwOA=='), place: deob(D.def.place), mode: 'real',
     v: { p1: { dir: deob(D.def.v.p1.dir), word: deob(D.def.v.p1.word) }, p2: { dir: deob(D.def.v.p2.dir), word: deob(D.def.v.p2.word) } },
     pw: D.def.pw, gas: '', cls: '', sound: true
   };
   let S = merge(DEF, load('set', {}));
+  if (S.virtual === true && !load('set', {}).mode) S.mode = 'virtual';   // 예전 '가상 자물쇠' 설정을 옮긴다
+  delete S.virtual;
+  const MODES = { real: '실물 모드 (원래 버전)', hybrid: '화면 자물쇠 모드 (종이·UV 펜은 실물, 자물쇠만 화면)', virtual: '완전 가상 모드 (실물 없이 모두 화면)' };
+  const isVirt = () => S.mode === 'virtual';
+  const webLock = () => S.mode === 'hybrid' || S.mode === 'virtual';
   let ALL = load('game', {});
   let G, P;
   const fresh = () => ({
@@ -214,7 +219,7 @@
     const card = h('section', { cls: 'card dialog' },
       h('div', { cls: 'stage' }, pg.char && pic(pg.char, 'char'), pg.prop && pic(pg.prop, 'prop')),
       pg.pre && h('p', { cls: 'narr' }, pg.pre),
-      pg.mission ? [h('h2', null, '미션'), h('p', { cls: 'mission' }, pg.mission), h('h3', null, '규칙'), h('ul', { cls: 'rules' }, pg.rules.map((r) => h('li', null, r)))]
+      pg.mission ? [h('h2', null, '미션'), h('p', { cls: 'mission' }, pg.mission), h('h3', null, '규칙'), h('ul', { cls: 'rules' }, pg.rules.filter((r) => S.mode === 'real' || r.indexOf('고리') < 0).map((r) => h('li', null, r)))]
         : [pg.who && h('b', { cls: 'who' }, pg.who), txt],
       h('div', { cls: 'nav' },
         G.pi > 0 ? btn('이전', () => { G.pi--; persist(); render(); }, 'ghost') : h('span'),
@@ -337,7 +342,7 @@
   }
   R.input = (st, done, bad) => {
     const inp = h('input', { type: 'text', cls: 'ans', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-label': '정답', placeholder: st.ph || '정답을 쓰시오' });
-    return h('div', null, st.uv && S.virtual && uvBox(deob(st.uv)),
+    return h('div', null, st.uv && isVirt() && uvBox(deob(st.uv)),
       h('form', { cls: 'row', on: { submit: (e) => { e.preventDefault(); if (!inp.value.trim()) return; ok(st.ans, inp.value) ? done() : bad(); } } }, inp, h('button', { cls: 'btn', type: 'submit' }, '확인')));
   };
   R.dial = (st, done, bad) => dialUI(st.n, '0123456789', (v) => (ok(st.ans, v) ? done() : bad()));
@@ -431,8 +436,12 @@
   }
   R.real = (st, done, bad) => {
     const kids = [h('ol', { cls: 'todo' }, st.todo.map((t) => h('li', null, t)))];
-    if (S.virtual && st.lock === 'dir') kids.push(h('p', { cls: 'vnote' }, '가상 자물쇠 모드: 화살표를 순서대로 누르시오.'), dirLock(S.v[S.part].dir, done, bad));
-    else if (S.virtual && st.lock === 'word') {
+    const HN = '화면 자물쇠 모드: 실물 자물쇠 대신 아래 화면 자물쇠를 여시오. 열리면 봉인한 등기 봉투를 뜯어도 되오.';
+    if (webLock() && st.lock === 'dir') kids.push(h('p', { cls: 'vnote' }, isVirt() ? '가상 자물쇠 모드: 화살표를 순서대로 누르시오.' : HN), dirLock(S.v[S.part].dir, done, bad));
+    else if (S.mode === 'hybrid' && st.lock === 'word') {
+      const word = S.v[S.part].word.toUpperCase();
+      kids.push(h('p', { cls: 'vnote' }, HN), dialUI(5, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', (v) => (v === word ? done() : bad('글자가 맞지 않소. 카드 순서와 UV 글자를 다시 확인하시오.'))));
+    } else if (isVirt() && st.lock === 'word') {
       const word = S.v[S.part].word.toUpperCase(), cs = deob(st.cards).split('|');
       const chips = shuffle(cs.map((c, i) => [c, word[i] || '?'])).map((c) => h('span', { cls: 'pcard uvcard' }, c[0], h('b', { cls: 'uvt' }, c[1])));
       const box = h('div', { cls: 'pool' }, chips);
@@ -503,7 +512,7 @@
       const s = solved(); picBox.innerHTML = ''; picBox.appendChild(metaPic(s)); doneBox.innerHTML = '';
       if (s) {
         if (!G.meta) { G.meta = true; persist(); if (!first) { sfx.thud(); sfx.ok(); } }
-        add(doneBox, [h('div', { cls: 'okbox' }, h('b', null, '복동: '), M.done), btn('나무상자 앞으로', () => go('final'), 'big glow')]);
+        add(doneBox, [h('div', { cls: 'okbox' }, h('b', null, '복동: '), S.mode === 'real' ? M.done : M.done.replace(/나무상자(\(기록 상자\))?의 숫자 자물쇠를 여시오\./, '다음 화면에서 기록 상자를 여시오.')), btn('나무상자 앞으로', () => go('final'), 'big glow')]);
       }
     };
     add(a, btn('← 우편가방으로', () => go('hub'), 'ghost small'));
@@ -529,12 +538,16 @@
   function vFinal(a) {
     setBg(P.hubBg);
     const F = P.fin, fb = h('div', { cls: 'fb', 'aria-live': 'polite' }), kids = [];
-    if (!S.virtual) {
+    if (S.mode === 'real') {
       const inp = h('input', { type: 'text', cls: 'ans', placeholder: '엔딩 암호', 'aria-label': '엔딩 암호', autocomplete: 'off' });
       kids.push(h('span', { cls: 'tag real' }, '교실 실물 → 웹'), h('h2', null, '기록 상자'), pic('record_box_closed', 'bigprop'), h('p', { cls: 'q' }, F.text),
         h('form', { cls: 'row', on: { submit: (e) => { e.preventDefault(); if (!inp.value.trim()) return; ok(F.ans, inp.value) ? finish() : miss('final', fb, '상자 속 쪽지를 다시 읽어 보시오.'); } } }, inp, h('button', { cls: 'btn', type: 'submit' }, '확인')), fb);
+    } else if (S.mode === 'hybrid' && P.meta.kind === 'map') {
+      kids.push(h('span', { cls: 'tag real' }, '교실 실물 → 화면 자물쇠'), h('h2', null, '기록 상자'), pic('record_box_closed', 'bigprop'),
+        h('p', { cls: 'q' }, '교실 코르크 보드의 한성 약도에서 ✕ 장소의 봉투를 찾아 번호를 읽고, 그 번호로 화면의 상자를 여시오. 봉투 속 카드는 꺼내지 말고 읽기만!'),
+        dialUI(4, '0123456789', (v) => (v === S.box2 ? opened() : miss('final', fb, '번호가 맞지 않소. ✕ 장소의 봉투를 다시 확인하시오.'))), fb);
     } else if (P.meta.kind === 'number') {
-      kids.push(h('span', { cls: 'tag web' }, '가상 자물쇠'), h('h2', null, '기록 상자'), pic('record_box_closed', 'bigprop'), h('p', { cls: 'q' }, '엽서에서 읽은 번호로 상자를 여시오.'),
+      kids.push(h('span', { cls: 'tag web' }, isVirt() ? '가상 자물쇠' : '화면 자물쇠'), h('h2', null, '기록 상자'), pic('record_box_closed', 'bigprop'), h('p', { cls: 'q' }, '엽서에서 읽은 번호로 상자를 여시오.'),
         dialUI(4, '0123456789', (v) => (v === S.box1 ? opened() : miss('final', fb, '도장을 다시 겹쳐 번호를 확인하시오.'))), fb);
     } else {
       const svg = sv('svg', { viewBox: '0 0 400 300', class: 'metapic tap' }); mapBase(svg);
@@ -543,7 +556,7 @@
     }
     kids.push(btn('← 도장 다시 보기', () => go('meta'), 'ghost small'));
     add(a, h('section', { cls: 'card center' }, kids));
-    function opened() { sfx.open(); modal('상자가 열렸소!', h('div', { cls: 'center' }, pic('record_box_open', 'bigprop'), h('p', null, '상자 속 쪽지: 엔딩 암호 「' + deob(F.show) + '」')), [['엔딩으로', () => { closeModal(); finish(); }]]); }
+    function opened() { sfx.open(); modal('상자가 열렸소!', h('div', { cls: 'center' }, pic('record_box_open', 'bigprop'), h('p', null, '상자 속 쪽지: 엔딩 암호 「' + deob(F.show) + '」'), S.part === 'p1' && h('p', null, "상자 속 우표 카드: 「1895」 — 2부의 열쇠이니 배달 일지에 적어 두시오.")), [['엔딩으로', () => { closeModal(); finish(); }]]); }
   }
   function vEnding(a) {
     const E = P.endings, pg = E[Math.min(G.ei, E.length - 1)], lastPg = G.ei >= E.length - 1, gr = grade(), kids = [];
@@ -575,7 +588,7 @@
     const g = grade();
     return { id: G.id, ts: Date.now(), cls: clsName(), team: G.team, part: P.no, start: new Date(G.t0).toISOString(), end: new Date(G.end).toISOString(), sec: Math.round((G.end - G.t0) / 1000),
       hints: G.hints, grade: g[1], wrong: Object.values(G.wrong).reduce((x, y) => x + y, 0), hintUsed: G.used, lt: G.lt.map((x) => Math.round(x / 1000)),
-      wrongDetail: JSON.stringify(G.wrong), reply: G.reply || '', virtual: S.virtual ? 'Y' : '', device: (navigator.userAgent.match(/CrOS|Android|iPad|iPhone|Windows|Mac/) || ['기타'])[0] };
+      wrongDetail: JSON.stringify(G.wrong), reply: G.reply || '', virtual: S.mode === 'real' ? '' : S.mode === 'hybrid' ? '화면 자물쇠' : '완전 가상', device: (navigator.userAgent.match(/CrOS|Android|iPad|iPhone|Windows|Mac/) || ['기타'])[0] };
   }
   function queueResult() { const p = payload(); save('outbox', load('outbox', []).filter((x) => x.id !== p.id).concat([p])); flush(); }
   const sendState = () => { const n = load('outbox', []).length; return !gasUrl() ? '기록은 이 기기에만 저장되었습니다.' : n ? '기록 전송 대기 중 (' + n + '건) · 인터넷에 연결되면 자동으로 보냅니다.' : '기록을 선생님께 보냈습니다.'; };
@@ -608,7 +621,7 @@
     modal('교사 화면', h('form', { on: { submit: (e) => { e.preventDefault(); tryIt(); } } }, h('p', null, '비밀번호를 넣으세요.'), inp), [['취소', closeModal, 'ghost'], ['열기', tryIt]]);
   }
   function shareLink() {
-    const c = { part: S.part, box1: S.box1, place: S.place, virtual: S.virtual, v: S.v, gas: S.gas, cls: S.cls };
+    const c = { part: S.part, box1: S.box1, box2: S.box2, place: S.place, mode: S.mode, v: S.v, gas: S.gas, cls: S.cls };
     return location.href.split('#')[0] + '#cfg=' + encodeURIComponent(ob(JSON.stringify(c)));
   }
   function qrSvg(text) {
@@ -622,12 +635,12 @@
     const txt = (k, v, extra) => (f[k] = h('input', Object.assign({ type: 'text', cls: 'ans', value: v, autocomplete: 'off' }, extra || {})));
     f.part = h('select', { cls: 'ans' }, ['p1', 'p2'].map((p) => h('option', { value: p, selected: S.part === p }, D.parts[p].no + ' ' + D.parts[p].name)));
     f.place = h('select', { cls: 'ans' }, D.places.map((p) => h('option', { value: p.name, selected: S.place === p.name }, p.name)));
-    f.virtual = h('input', { type: 'checkbox', checked: S.virtual });
+    f.mode = h('select', { cls: 'ans' }, Object.keys(MODES).map((m) => h('option', { value: m, selected: S.mode === m }, MODES[m])));
     const out = h('pre', { cls: 'tout' }), st = h('p', { cls: 'dim' }, '전송 대기: ' + load('outbox', []).length + '건');
     let resetArmed = false, shareBox;
     const apply = () => {
-      S.part = f.part.value; S.cls = f.cls.value.trim(); S.gas = f.gas.value.trim(); S.place = f.place.value; S.virtual = f.virtual.checked;
-      const b = f.box1.value.replace(/\D/g, ''); if (b.length === 4) S.box1 = b;
+      S.part = f.part.value; S.cls = f.cls.value.trim(); S.gas = f.gas.value.trim(); S.place = f.place.value; S.mode = f.mode.value;
+      const b = f.box1.value.replace(/\D/g, ''); if (b.length === 4) S.box1 = b; const b2 = f.box2.value.replace(/\D/g, ''); if (b2.length === 4) S.box2 = b2;
       ['p1', 'p2'].forEach((p) => { const d = parseDir(f['dir' + p].value); if (d) S.v[p].dir = d; const w = f['word' + p].value.toUpperCase().replace(/[^A-Z]/g, ''); if (w.length === 5) S.v[p].word = w; });
       save('set', S); sync(); persist();
     };
@@ -643,13 +656,13 @@
           btn('우편가방용 QR 인쇄 (A4에 6장)', () => { closeModal(); printView('qr', link); }, 'ghost')]);
       }), btn('링크 없이 지금 설정만 저장', () => { apply(); toast('이 기기에 저장했습니다.'); }, 'ghost')),
       (shareBox = h('div', { cls: 'sharebox' })),
-      h('h3', null, '수업'), fld('오늘 차시', f.part), fld('반 이름', txt('cls', S.cls, { placeholder: CFG.className || '예: 3학년 2반' }), '결과 시트에서 반을 구분합니다.'),
+      h('h3', null, '수업'), fld('오늘 차시', f.part), fld('게임 모드', f.mode, '화면 자물쇠 모드: 편지·사료 카드·사건 카드·UV 펜·코르크 보드는 교실에서 실물로 쓰고, 자물쇠 3종(방향·영어·상자)만 화면에서 엽니다.'), fld('반 이름', txt('cls', S.cls, { placeholder: CFG.className || '예: 3학년 2반' }), '결과 시트에서 반을 구분합니다.'),
       h('h3', null, '결과 연동 (Google Apps Script)'),
       fld('웹 앱 URL', txt('gas', S.gas, { placeholder: CFG.gasUrl ? 'config.js 값 사용 중' : 'https://script.google.com/macros/s/…/exec', inputmode: 'url' }), '붙여 넣고 저장하면 엔딩 때 최종 결과가 자동으로 시트에 기록됩니다. 비워 두면 config.js의 주소를 씁니다.'),
       h('div', { cls: 'row' }, btn('연결 시험', async () => { apply(); const u = gasUrl(); if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(u)) { out.textContent = '주소가 https://script.google.com/…/exec 꼴인지 확인하세요.'; return; } out.textContent = '시험 중…'; try { const r = await fetch(u + '?action=ping'); const j = await r.json(); out.textContent = j.ok ? '연결 성공! 시트에 기록할 준비가 되었습니다.' : '응답이 이상합니다: ' + JSON.stringify(j); } catch (e) { out.textContent = '응답을 읽지 못했습니다. 배포할 때 액세스 권한을 「모든 사용자」로 했는지, 주소가 /exec 로 끝나는지 확인하세요.'; } }, 'ghost'),
         btn('대기 중인 기록 다시 보내기', async () => { apply(); await flush(); st.textContent = '전송 대기: ' + load('outbox', []).length + '건'; }, 'ghost')), st,
       h('h3', null, '자물쇠'), fld('1부 상자 번호 (엽서에 새겨짐)', txt('box1', S.box1, { inputmode: 'numeric', maxlength: '4' })), fld('2부 ✕ 장소', f.place),
-      h('label', { cls: 'chk' }, f.virtual, ' 가상 자물쇠 모드 (실물 자물쇠 없이 웹에서 열기)'),
+      fld('2부 상자 번호 (✕ 장소 봉투 카드에 인쇄됨)', txt('box2', S.box2, { inputmode: 'numeric', maxlength: '4' })),
       fld('1부 방향', txt('dirp1', showDir(S.v.p1.dir)), '화살표(→↓←↑)나 RDLU로 입력'), fld('1부 영어 단어', txt('wordp1', S.v.p1.word, { maxlength: '5' }), '5글자. 바꾸면 성공 문장의 단어 풀이는 생략됩니다.'),
       fld('2부 방향', txt('dirp2', showDir(S.v.p2.dir))), fld('2부 영어 단어', txt('wordp2', S.v.p2.word, { maxlength: '5' })),
       h('h3', null, '진행 도움 (지금 차시)'),
@@ -674,10 +687,10 @@
       const svg = sv('svg', { viewBox: '0 0 400 300', class: 'metapic printmap' }); svg.appendChild(sv('rect', { x: 0, y: 0, width: 400, height: 300, class: 'mp-paper' })); mapBase(svg, true); content = svg;
     } else {
       content = h('div', { cls: 'pcards' }, D.places.map((pl) => h('div', { cls: 'pc' }, h('h2', null, pl.name),
-        pl.name === S.place ? [h('p', { cls: 'pc-t' }, '복동의 기록 상자 번호'), h('div', { cls: 'pc-box' })] : h('p', { cls: 'pc-no' }, '여기가 아닐세'), h('p', { cls: 'pc-l' }, pl.line))));
+        pl.name === S.place ? [h('p', { cls: 'pc-t' }, '복동의 기록 상자 번호'), h('div', { cls: 'pc-box' }, S.box2)] : h('p', { cls: 'pc-no' }, '여기가 아닐세'), h('p', { cls: 'pc-l' }, pl.line))));
     }
     const pv = h('div', { id: 'print' }, h('style', null, '@page{size:' + (kind === 'map' ? 'A3 landscape' : 'A4 portrait') + ';margin:10mm}'),
-      h('div', { cls: 'noprint pbar' }, btn('인쇄', () => window.print()), btn('닫기', close, 'ghost'), h('span', null, kind === 'qr' ? '모둠 우편가방 겉면에 붙일 QR입니다. A4로 인쇄해 자르세요.' : kind === 'map' ? '코르크 보드용 한성 약도 · A3 가로로 인쇄하세요.' : '정답 장소(' + S.place + ') 카드의 빈칸에 상자 번호를 손으로 적으세요. 가위선을 따라 잘라 봉투에 넣습니다.')), content);
+      h('div', { cls: 'noprint pbar' }, btn('인쇄', () => window.print()), btn('닫기', close, 'ghost'), h('span', null, kind === 'qr' ? '모둠 우편가방 겉면에 붙일 QR입니다. A4로 인쇄해 자르세요.' : kind === 'map' ? '코르크 보드용 한성 약도 · A3 가로로 인쇄하세요.' : '정답 장소(' + S.place + ') 카드에 2부 상자 번호 ' + S.box2 + '가 인쇄됩니다. 가위선을 따라 잘라 봉투에 넣습니다.')), content);
     document.body.appendChild(pv); document.body.classList.add('pv');
   }
 
@@ -685,7 +698,7 @@
   function importCfg() {
     const m = location.hash.match(/cfg=([^&]+)/); if (!m) return;
     try {
-      const c = JSON.parse(deob(decodeURIComponent(m[1]))), keep = ['part', 'box1', 'place', 'virtual', 'v', 'gas', 'cls'], o = {};
+      const c = JSON.parse(deob(decodeURIComponent(m[1]))), keep = ['part', 'box1', 'box2', 'place', 'mode', 'v', 'gas', 'cls'], o = {}; if (c.virtual === true && !c.mode) c.mode = 'virtual';
       keep.forEach((k) => { if (c[k] !== undefined) o[k] = c[k]; });
       S = merge(S, o); save('set', S); setTimeout(() => toast('교사 설정을 불러왔습니다.'), 400);
     } catch (e) { /* 잘못된 링크는 무시 */ }

@@ -194,7 +194,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 #print { position: fixed; inset: 0; z-index: 100; background: #fff; color: #000; overflow: auto; padding: 12px; }
 .pbar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; } .printmap { max-height: calc(100vh - 90px); width: 100%; }
 .pcards { display: grid; grid-template-columns: 1fr 1fr; } .pc { border: 1px dashed #555; padding: 16px; min-height: 86mm; text-align: center; break-inside: avoid; }
-.pc h2 { font-size: 30px; } .pc-no { font: 700 26px var(--serif); } .pc-t { font-weight: 700; font-size: 20px; } .pc-box { height: 26mm; border: 3px solid #000; margin: 6px 20px; } .pc-l { font-size: 15px; }
+.pc h2 { font-size: 30px; } .pc-no { font: 700 26px var(--serif); } .pc-t { font-weight: 700; font-size: 20px; } .pc-box { height: 26mm; border: 3px solid #000; margin: 6px 20px; display: grid; place-items: center; font: 700 46px var(--serif); letter-spacing: 10px; } .pc-l { font-size: 15px; }
 @media print { body.pv > *:not(#print) { display: none !important; } #print { position: static; padding: 0; } .noprint { display: none !important; } .printmap { max-height: none; } body { background: #fff; } }
 
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } } @keyframes fade { from { opacity: 0; } }
